@@ -4,6 +4,7 @@ import com.Phoenix.PaymentService.DTO.PaymentRequestDTO;
 import com.Phoenix.PaymentService.DTO.PaymentResponseDTO;
 import com.Phoenix.PaymentService.Entity.Payment;
 import com.Phoenix.PaymentService.Entity.PaymentStatus;
+import com.Phoenix.PaymentService.Exception.InvalidWebhookPayloadException;
 import com.Phoenix.PaymentService.Exception.InvalidWebhookSignatureException;
 import com.Phoenix.PaymentService.Gateway.PaymentGateway;
 import com.Phoenix.PaymentService.Gateway.PaymentGateway.CreatedPaymentLink;
@@ -77,6 +78,15 @@ class PaymentServiceImplTest {
 
         assertThatThrownBy(() -> service.handleWebhook("{}", "bad"))
                 .isInstanceOf(InvalidWebhookSignatureException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rejectsSignedWebhookWithMalformedPayload() {
+        when(gateway.isValidWebhookSignature("not-json", "sig")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.handleWebhook("not-json", "sig"))
+                .isInstanceOf(InvalidWebhookPayloadException.class);
         verify(repository, never()).save(any());
     }
 

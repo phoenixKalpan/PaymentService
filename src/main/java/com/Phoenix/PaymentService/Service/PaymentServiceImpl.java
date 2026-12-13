@@ -4,11 +4,13 @@ import com.Phoenix.PaymentService.DTO.PaymentRequestDTO;
 import com.Phoenix.PaymentService.DTO.PaymentResponseDTO;
 import com.Phoenix.PaymentService.Entity.Payment;
 import com.Phoenix.PaymentService.Entity.PaymentStatus;
+import com.Phoenix.PaymentService.Exception.InvalidWebhookPayloadException;
 import com.Phoenix.PaymentService.Exception.InvalidWebhookSignatureException;
 import com.Phoenix.PaymentService.Gateway.PaymentGateway;
 import com.Phoenix.PaymentService.Gateway.PaymentGateway.CreatedPaymentLink;
 import com.Phoenix.PaymentService.Gateway.PaymentGateway.PaymentLinkRequest;
 import com.Phoenix.PaymentService.Repository.PaymentRepository;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,7 +85,13 @@ public class PaymentServiceImpl implements PaymentService {
             throw new InvalidWebhookSignatureException();
         }
 
-        JSONObject event = new JSONObject(payload);
+        // A signed but malformed body is bad input (400), not a server error: a 500 would make Razorpay retry it.
+        JSONObject event;
+        try {
+            event = new JSONObject(payload);
+        } catch (JSONException e) {
+            throw new InvalidWebhookPayloadException(e);
+        }
         String eventType = event.optString("event");
         PaymentStatus newStatus = switch (eventType) {
             case "payment_link.paid" -> PaymentStatus.SUCCESS;
